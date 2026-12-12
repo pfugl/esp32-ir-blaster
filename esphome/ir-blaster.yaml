@@ -30,7 +30,8 @@ wifi:
 
 captive_portal:
 
-# IR transmitter: GPIO4 -> 330 ohm -> S8050 NPN base, 2 IR LEDs + 10 ohm on collector (5V)
+# IR transmitter: GPIO4 -> 150 ohm -> S8050 NPN base; collector drives 2 parallel strings
+# of (2 IR LEDs + 10 ohm) from 5V
 remote_transmitter:
   id: ir_tx
   pin: GPIO4

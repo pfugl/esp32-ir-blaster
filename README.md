@@ -9,7 +9,7 @@ devices that came without a remote.
 
 ## Features
 
-- **IR transmitter** with two 940 nm LEDs in series, driven by an NPN transistor from 5 V for good range.
+- **IR transmitter** with four 940 nm LEDs (two parallel strings of two in series), driven by an NPN transistor from 5 V for good range and wide coverage.
 - **IR receiver** (38 kHz) that dumps every received code to the ESPHome log, so you can capture codes from your own remotes.
 - **Template buttons** in Home Assistant for each code (sent 3x for reliability).
 - **Built-in code scanner** that steps through all 256 NEC commands on a chosen address, for devices without a remote.
@@ -20,21 +20,31 @@ devices that came without a remote.
 | Ref | Part | Notes |
 |-----|------|-------|
 | — | ESP32-S3 DevKitC-1 (8 MB flash) | Any ESP32 works with small config changes |
-| D1, D2 | 5 mm IR LED, 940 nm | In series |
-| R1 | 10 Ω, ≥0.5 W | LED current limit (~150–180 mA peak, pulsed) |
+| D1–D4 | 5 mm IR LED, 940 nm | Two strings of two in series |
+| R1, R3 | 10 Ω, ≥0.5 W | One per string (~150–180 mA peak each, pulsed) |
 | Q1 | S8050 NPN (2N2222 also fine) | Low-side switch |
-| R2 | 330 Ω | Base resistor |
-| C1 | 100–470 µF electrolytic | On the 5 V rail, + to 5 V |
+| R2 | 150 Ω (220 Ω also works) | Base resistor, ~16 mA base current |
+| C1 | 470 µF electrolytic, ≥10 V | On the 5 V rail, + to 5 V, close to the LEDs |
 | U1 | VS1838B or TSOP38238 | 38 kHz IR receiver module |
 | C2 | 10 µF | Decoupling for the receiver |
 
 ## Wiring
 
 **Transmitter (5 V):**
-`5V` → D1 → D2 → R1 (10 Ω) → Q1 collector. Q1 emitter → `GND`. `GPIO4` → R2 (330 Ω) → Q1 base. C1 between `5V` and `GND`.
+- String A: `5V` → D1 → D2 → R1 (10 Ω) → Q1 collector.
+- String B: `5V` → D3 → D4 → R3 (10 Ω) → Q1 collector.
+- Q1 emitter → `GND`. `GPIO4` → R2 (150 Ω) → Q1 base. C1 between `5V` and `GND`.
+
+Give each string its own 10 Ω resistor so the current shares evenly; don't use one resistor for both.
+Four LEDs in a single series string won't work from 5 V (4 × ~1.5 V leaves almost nothing for the resistor).
 
 **Receiver (3.3 V):**
 U1 VCC → `3V3`, GND → `GND`, OUT → `GPIO5`. C2 between `3V3` and `GND`.
+
+Peak current through Q1 is about 300–360 mA (pulsed at 38 kHz, so the average is much lower), within the
+S8050's 500 mA rating. The base resistor is 150 Ω rather than 330 Ω so the transistor stays fully saturated at
+that current; the ~16 mA base current is within the ESP32-S3's default 20 mA GPIO drive. Never leave GPIO4
+stuck high: ESPHome's `remote_transmitter` only pulses it.
 
 The 5 V pin may be labelled `5V`, `5Vin` or `VBUS` on your board (it is powered from USB).
 Check the pinout of your VS1838B module: pin order differs between bare parts and breakout boards.
@@ -97,6 +107,7 @@ automation (**⋮ → Edit in YAML**) and change the entity ids to match yours.
 pip install schemdraw matplotlib reportlab pillow
 cd docs
 python3 scripts/schematic.py   # writes schematic.png
+python3 scripts/schematic.py da  # writes schematic-da.png (Danish labels, used by the PDF)
 python3 scripts/make_pdf.py    # writes IR-blaster-diagram-da.pdf (needs DejaVu fonts)
 ```
 
