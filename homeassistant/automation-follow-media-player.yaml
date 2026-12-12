@@ -1,0 +1,42 @@
+# Example: turn the IR devices on/off together with a media player (e.g. an Apple TV).
+# Replace media_player.living_room_apple_tv and the button entity ids with your own.
+alias: IR Blaster follows Apple TV
+description: Sirius and Deluxe tealights turn on/off together with the Apple TV
+mode: queued
+triggers:
+  - trigger: state
+    entity_id: media_player.living_room_apple_tv
+    from: "off"
+    not_to: [unavailable, unknown]
+    id: "on"
+  - trigger: state
+    entity_id: media_player.living_room_apple_tv
+    to: "off"
+    not_from: [unavailable, unknown]
+    id: "off"
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: "on"
+        sequence:
+          - action: button.press
+            target:
+              entity_id: button.ir_blaster_sirius_on
+          - delay:
+              milliseconds: 500
+          - action: button.press
+            target:
+              entity_id: button.ir_blaster_deluxe_on
+      - conditions:
+          - condition: trigger
+            id: "off"
+        sequence:
+          - action: button.press
+            target:
+              entity_id: button.ir_blaster_sirius_off
+          - delay:
+              milliseconds: 500
+          - action: button.press
+            target:
+              entity_id: button.ir_blaster_deluxe_off

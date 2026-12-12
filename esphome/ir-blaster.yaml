@@ -1,0 +1,196 @@
+# ESP32-S3 IR blaster + receiver for ESPHome
+# Board: ESP32-S3 DevKitC-1 (Espressif)
+# Wiring: see README.md / docs/schematic.png
+
+esphome:
+  name: ir-blaster
+  friendly_name: IR Blaster
+
+esp32:
+  variant: esp32s3
+  flash_size: 8MB
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret ir_blaster_api_key
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: IR Blaster Fallback Hotspot
+    password: !secret ir_blaster_ap_password
+
+captive_portal:
+
+# IR transmitter: GPIO4 -> 330 ohm -> S8050 NPN base, 2 IR LEDs + 10 ohm on collector (5V)
+remote_transmitter:
+  id: ir_tx
+  pin: GPIO4
+  carrier_duty_percent: 50%
+
+# IR receiver: VS1838B/TSOP38238 OUT -> GPIO5 (active low). Codes show up in the logs.
+remote_receiver:
+  id: ir_rx
+  pin:
+    number: GPIO5
+    inverted: true
+  dump: all
+
+# ---------------------------------------------------------------------------
+# Buttons that send captured / known remote codes.
+# Every code is sent 3x (60 ms apart) so devices that miss the first frame still react.
+# ---------------------------------------------------------------------------
+button:
+  # "Sirius" device (captured with the receiver above, NEC address 0xE8A6)
+  - platform: template
+    name: "Sirius On"
+    icon: mdi:power
+    on_press:
+      - remote_transmitter.transmit_nec:
+          transmitter_id: ir_tx
+          address: 0xE8A6
+          command: 0xFE01
+          repeat:
+            times: 3
+            wait_time: 60ms
+
+  - platform: template
+    name: "Sirius Off"
+    icon: mdi:power-off
+    on_press:
+      - remote_transmitter.transmit_nec:
+          transmitter_id: ir_tx
+          address: 0xE8A6
+          command: 0xFF00
+          repeat:
+            times: 3
+            wait_time: 60ms
+
+  # Deluxe Homeart LED tealights (NEC addr 0x00, codes from
+  # github.com/stephanschuurman/com.stephanschuurman.candlelight docs/ir-codes.md)
+  - platform: template
+    name: "Deluxe On"
+    icon: mdi:candle
+    on_press:
+      - remote_transmitter.transmit_nec:
+          transmitter_id: ir_tx
+          address: 0xFF00
+          command: 0xA15E
+          repeat:
+            times: 3
+            wait_time: 60ms
+
+  - platform: template
+    name: "Deluxe Off"
+    icon: mdi:candle-off
+    on_press:
+      - remote_transmitter.transmit_nec:
+          transmitter_id: ir_tx
+          address: 0xFF00
+          command: 0xF30C
+          repeat:
+            times: 3
+            wait_time: 60ms
+
+  # --- IR code scanner ---
+  - platform: template
+    name: "Scan Send Current"
+    icon: mdi:send
+    entity_category: config
+    on_press:
+      - script.execute: send_scan_code
+
+# ---------------------------------------------------------------------------
+# IR code scanner: brute-forces NEC commands 0-255 for a chosen address,
+# 1.5 s per step. Watch the device and the logs (tag "scan") to find codes
+# for devices that came without a remote.
+# ---------------------------------------------------------------------------
+globals:
+  - id: scan_address
+    type: uint16_t
+    initial_value: '0xFF00'
+
+select:
+  - platform: template
+    id: scan_addr_select
+    name: "Scan Address"
+    icon: mdi:map-marker
+    entity_category: config
+    optimistic: true
+    options:
+      - "0xFF00 (NEC 0x00)"
+      - "0xFE01 (NEC 0x01)"
+      - "0xFD02 (NEC 0x02)"
+      - "0xEF10 (NEC 0x10)"
+      - "0x7F80 (NEC 0x80)"
+      - "0xEF00 (extended)"
+    initial_option: "0xFF00 (NEC 0x00)"
+    on_value:
+      - lambda: |-
+          static const uint16_t addrs[] = {0xFF00, 0xFE01, 0xFD02, 0xEF10, 0x7F80, 0xEF00};
+          if (i < 6) id(scan_address) = addrs[i];
+
+number:
+  - platform: template
+    id: scan_cmd
+    name: "Scan Command"
+    icon: mdi:counter
+    entity_category: config
+    mode: box
+    min_value: 0
+    max_value: 255
+    step: 1
+    optimistic: true
+    initial_value: 0
+
+switch:
+  - platform: template
+    id: scan_switch
+    name: "Scan Running"
+    icon: mdi:magnify-scan
+    entity_category: config
+    optimistic: true
+    turn_on_action:
+      - script.execute: scan_loop
+
+script:
+  - id: send_scan_code
+    then:
+      - lambda: |-
+          uint8_t c = (uint8_t) id(scan_cmd).state;
+          ESP_LOGI("scan", "Sending NEC address=0x%04X command=0x%04X (byte 0x%02X = %u)",
+                   id(scan_address), (uint16_t)(((uint8_t)~c) << 8 | c), c, c);
+      - remote_transmitter.transmit_nec:
+          transmitter_id: ir_tx
+          address: !lambda 'return id(scan_address);'
+          command: !lambda |-
+            uint8_t c = (uint8_t) id(scan_cmd).state;
+            return (uint16_t)(((uint8_t)~c) << 8 | c);
+
+  - id: scan_loop
+    mode: restart
+    then:
+      - while:
+          condition:
+            switch.is_on: scan_switch
+          then:
+            - script.execute: send_scan_code
+            - delay: 1500ms
+            - lambda: |-
+                int c = (int) id(scan_cmd).state + 1;
+                if (c > 255) {
+                  ESP_LOGI("scan", "Scan finished");
+                  id(scan_switch).turn_off();
+                  return;
+                }
+                auto call = id(scan_cmd).make_call();
+                call.set_value(c);
+                call.perform();
