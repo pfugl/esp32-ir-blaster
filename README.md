@@ -99,7 +99,7 @@ Deluxe Homeart codes are from
 ## Home Assistant automation
 
 [`homeassistant/automation-follow-media-player.yaml`](homeassistant/automation-follow-media-player.yaml)
-turns both devices on when an Apple TV turns on, and off when it turns off. Paste it into a new
+turns all three devices on when an Apple TV turns on, and off when it turns off. Paste it into a new
 automation (**⋮ → Edit in YAML**) and change the entity ids to match yours.
 
 ## Regenerating the schematic
