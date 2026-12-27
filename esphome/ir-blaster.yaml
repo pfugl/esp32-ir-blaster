@@ -101,6 +101,31 @@ button:
             times: 3
             wait_time: 60ms
 
+  # Julius LED lights (captured from their remote, NEC addr 0x00)
+  - platform: template
+    name: "Julius On"
+    icon: mdi:string-lights
+    on_press:
+      - remote_transmitter.transmit_nec:
+          transmitter_id: ir_tx
+          address: 0xFF00
+          command: 0xFF00
+          repeat:
+            times: 3
+            wait_time: 60ms
+
+  - platform: template
+    name: "Julius Off"
+    icon: mdi:string-lights-off
+    on_press:
+      - remote_transmitter.transmit_nec:
+          transmitter_id: ir_tx
+          address: 0xFF00
+          command: 0xFD02
+          repeat:
+            times: 3
+            wait_time: 60ms
+
   # --- IR code scanner ---
   - platform: template
     name: "Scan Send Current"

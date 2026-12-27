@@ -90,6 +90,7 @@ Watch the device and the log (tag `scan`). When it reacts, note the command and 
 |--------|----------|---------|----|-----|
 | "Sirius" (captured from its remote) | NEC | `0xE8A6` | `0xFE01` | `0xFF00` |
 | Deluxe Homeart LED tealights | NEC | `0xFF00` | `0xA15E` | `0xF30C` |
+| Julius LED lights (captured from their remote) | NEC | `0xFF00` | `0xFF00` | `0xFD02` |
 
 Deluxe Homeart codes are from
 [stephanschuurman/com.stephanschuurman.candlelight](https://github.com/stephanschuurman/com.stephanschuurman.candlelight)
