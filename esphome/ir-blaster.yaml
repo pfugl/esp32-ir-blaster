@@ -88,6 +88,9 @@ button:
           repeat:
             times: 3
             wait_time: 60ms
+      - globals.set:
+          id: deluxe_on
+          value: 'true'
 
   - platform: template
     name: "Deluxe Off"
@@ -100,6 +103,9 @@ button:
           repeat:
             times: 3
             wait_time: 60ms
+      - globals.set:
+          id: deluxe_on
+          value: 'false'
 
   # Julius LED lights (captured from their remote, NEC addr 0x00)
   - platform: template
@@ -113,6 +119,20 @@ button:
           repeat:
             times: 3
             wait_time: 60ms
+      # The Deluxe candles also turn on by this code. Turn them off again
+      # unless they were already on (last Deluxe code sent was On).
+      - delay: 500ms
+      - if:
+          condition:
+            lambda: 'return !id(deluxe_on);'
+          then:
+            - remote_transmitter.transmit_nec:
+                transmitter_id: ir_tx
+                address: 0xFF00
+                command: 0xF30C
+                repeat:
+                  times: 3
+                  wait_time: 60ms
 
   - platform: template
     name: "Julius Off"
@@ -140,6 +160,11 @@ button:
 # for devices that came without a remote.
 # ---------------------------------------------------------------------------
 globals:
+  # Last Deluxe state sent by this blaster
+  - id: deluxe_on
+    type: bool
+    restore_value: true
+    initial_value: 'false'
   - id: scan_address
     type: uint16_t
     initial_value: '0xFF00'
