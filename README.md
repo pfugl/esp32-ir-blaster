@@ -92,6 +92,9 @@ Watch the device and the log (tag `scan`). When it reacts, note the command and 
 | Deluxe Homeart LED tealights | NEC | `0xFF00` | `0xA15E` | `0xF30C` |
 | Julius LED lights (captured from their remote) | NEC | `0xFF00` | `0xFF00` | `0xFD02` |
 
+The Deluxe tealights also turn on when they see the Julius On code. **Julius On** therefore sends
+Deluxe Off right after, unless the last Deluxe code sent by the blaster was On.
+
 Deluxe Homeart codes are from
 [stephanschuurman/com.stephanschuurman.candlelight](https://github.com/stephanschuurman/com.stephanschuurman.candlelight)
 (`docs/ir-codes.md`), which also lists 2/4/6/8-hour timer codes.
