@@ -90,6 +90,7 @@ Watch the device and the log (tag `scan`). When it reacts, note the command and 
 |--------|----------|---------|----|-----|
 | "Sirius" (captured from its remote) | NEC | `0xE8A6` | `0xFE01` | `0xFF00` |
 | Deluxe Homeart LED tealights | NEC | `0xFF00` | `0xA15E` | `0xF30C` |
+| Julius LED lights (captured from their remote) | NEC | `0xFF00` | `0xFF00` | `0xFD02` |
 
 Deluxe Homeart codes are from
 [stephanschuurman/com.stephanschuurman.candlelight](https://github.com/stephanschuurman/com.stephanschuurman.candlelight)
@@ -98,7 +99,7 @@ Deluxe Homeart codes are from
 ## Home Assistant automation
 
 [`homeassistant/automation-follow-media-player.yaml`](homeassistant/automation-follow-media-player.yaml)
-turns both devices on when an Apple TV turns on, and off when it turns off. Paste it into a new
+turns all three devices on when an Apple TV turns on, and off when it turns off. Paste it into a new
 automation (**⋮ → Edit in YAML**) and change the entity ids to match yours.
 
 ## Regenerating the schematic
