@@ -62,6 +62,13 @@ button:
           repeat:
             times: 3
             wait_time: 60ms
+      # The Julius lights turn off by this code. Turn them back on if they were on.
+      - delay: 500ms
+      - if:
+          condition:
+            lambda: 'return id(julius_on);'
+          then:
+            - script.execute: send_julius_on
 
   - platform: template
     name: "Sirius Off"
@@ -74,6 +81,19 @@ button:
           repeat:
             times: 3
             wait_time: 60ms
+      # Same command byte as Julius On, so make sure Julius stays off if it was off.
+      - delay: 500ms
+      - if:
+          condition:
+            lambda: 'return !id(julius_on);'
+          then:
+            - remote_transmitter.transmit_nec:
+                transmitter_id: ir_tx
+                address: 0xFF00
+                command: 0xFD02
+                repeat:
+                  times: 3
+                  wait_time: 60ms
 
   # Deluxe Homeart LED tealights (NEC addr 0x00, codes from
   # github.com/stephanschuurman/com.stephanschuurman.candlelight docs/ir-codes.md)
@@ -112,32 +132,18 @@ button:
     name: "Julius On"
     icon: mdi:string-lights
     on_press:
-      - remote_transmitter.transmit_nec:
-          transmitter_id: ir_tx
-          address: 0xFF00
-          command: 0xFF00
-          repeat:
-            times: 3
-            wait_time: 60ms
-      # The Deluxe candles also turn on by this code. Turn them off again
-      # unless they were already on (last Deluxe code sent was On).
-      - delay: 500ms
-      - if:
-          condition:
-            lambda: 'return !id(deluxe_on);'
-          then:
-            - remote_transmitter.transmit_nec:
-                transmitter_id: ir_tx
-                address: 0xFF00
-                command: 0xF30C
-                repeat:
-                  times: 3
-                  wait_time: 60ms
+      - globals.set:
+          id: julius_on
+          value: 'true'
+      - script.execute: send_julius_on
 
   - platform: template
     name: "Julius Off"
     icon: mdi:string-lights-off
     on_press:
+      - globals.set:
+          id: julius_on
+          value: 'false'
       - remote_transmitter.transmit_nec:
           transmitter_id: ir_tx
           address: 0xFF00
@@ -162,6 +168,11 @@ button:
 globals:
   # Last Deluxe state sent by this blaster
   - id: deluxe_on
+    type: bool
+    restore_value: true
+    initial_value: 'false'
+  # Last Julius state sent by this blaster
+  - id: julius_on
     type: bool
     restore_value: true
     initial_value: 'false'
@@ -213,6 +224,31 @@ switch:
       - script.execute: scan_loop
 
 script:
+  - id: send_julius_on
+    mode: restart
+    then:
+      - remote_transmitter.transmit_nec:
+          transmitter_id: ir_tx
+          address: 0xFF00
+          command: 0xFF00
+          repeat:
+            times: 3
+            wait_time: 60ms
+      # The Deluxe candles also turn on by this code. Turn them off again
+      # unless they were already on (last Deluxe code sent was On).
+      - delay: 500ms
+      - if:
+          condition:
+            lambda: 'return !id(deluxe_on);'
+          then:
+            - remote_transmitter.transmit_nec:
+                transmitter_id: ir_tx
+                address: 0xFF00
+                command: 0xF30C
+                repeat:
+                  times: 3
+                  wait_time: 60ms
+
   - id: send_scan_code
     then:
       - lambda: |-
