@@ -96,7 +96,7 @@ The Deluxe tealights also turn on when they see the Julius On code. **Julius On*
 Deluxe Off right after, unless the last Deluxe code sent by the blaster was On.
 
 The Julius lights turn off when they see the Sirius On code. **Sirius On** therefore sends Julius On
-again if Julius was on, and **Sirius Off** sends Julius Off if Julius was off.
+again if Julius was on.
 
 Deluxe Homeart codes are from
 [stephanschuurman/com.stephanschuurman.candlelight](https://github.com/stephanschuurman/com.stephanschuurman.candlelight)

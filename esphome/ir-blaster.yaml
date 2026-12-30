@@ -81,19 +81,6 @@ button:
           repeat:
             times: 3
             wait_time: 60ms
-      # Same command byte as Julius On, so make sure Julius stays off if it was off.
-      - delay: 500ms
-      - if:
-          condition:
-            lambda: 'return !id(julius_on);'
-          then:
-            - remote_transmitter.transmit_nec:
-                transmitter_id: ir_tx
-                address: 0xFF00
-                command: 0xFD02
-                repeat:
-                  times: 3
-                  wait_time: 60ms
 
   # Deluxe Homeart LED tealights (NEC addr 0x00, codes from
   # github.com/stephanschuurman/com.stephanschuurman.candlelight docs/ir-codes.md)
