@@ -36,6 +36,8 @@ remote_transmitter:
   id: ir_tx
   pin: GPIO4
   carrier_duty_percent: 50%
+  # Finish each code before the next step, so the delays in the scripts are exact
+  non_blocking: false
 
 # IR receiver: VS1838B/TSOP38238 OUT -> GPIO5 (active low). Codes show up in the logs.
 remote_receiver:
@@ -55,13 +57,29 @@ button:
     name: "Sirius On"
     icon: mdi:power
     on_press:
-      - remote_transmitter.transmit_nec:
-          transmitter_id: ir_tx
-          address: 0xE8A6
-          command: 0xFE01
-          repeat:
-            times: 3
-            wait_time: 60ms
+      - globals.set:
+          id: sirius_on
+          value: 'true'
+      # Julius and Sirius turn each other off, so both need a sequence. When Julius On
+      # was sent just now (all lights on together), Sirius On alone is enough.
+      - if:
+          condition:
+            lambda: 'return id(julius_on) && millis() - id(julius_sent_at) > 1500;'
+          then:
+            - script.execute: send_both_on
+          else:
+            - if:
+                condition:
+                  not:
+                    script.is_running: send_both_on
+                then:
+                  - remote_transmitter.transmit_nec:
+                      transmitter_id: ir_tx
+                      address: 0xE8A6
+                      command: 0xFE01
+                      repeat:
+                        times: 3
+                        wait_time: 60ms
 
   - platform: template
     name: "Sirius Off"
@@ -74,6 +92,9 @@ button:
           repeat:
             times: 3
             wait_time: 60ms
+      - globals.set:
+          id: sirius_on
+          value: 'false'
 
   # Deluxe Homeart LED tealights (NEC addr 0x00, codes from
   # github.com/stephanschuurman/com.stephanschuurman.candlelight docs/ir-codes.md)
@@ -112,32 +133,24 @@ button:
     name: "Julius On"
     icon: mdi:string-lights
     on_press:
-      - remote_transmitter.transmit_nec:
-          transmitter_id: ir_tx
-          address: 0xFF00
-          command: 0xFF00
-          repeat:
-            times: 3
-            wait_time: 60ms
-      # The Deluxe candles also turn on by this code. Turn them off again
-      # unless they were already on (last Deluxe code sent was On).
-      - delay: 500ms
+      - globals.set:
+          id: julius_on
+          value: 'true'
       - if:
           condition:
-            lambda: 'return !id(deluxe_on);'
+            lambda: 'return id(sirius_on);'
           then:
-            - remote_transmitter.transmit_nec:
-                transmitter_id: ir_tx
-                address: 0xFF00
-                command: 0xF30C
-                repeat:
-                  times: 3
-                  wait_time: 60ms
+            - script.execute: send_both_on
+          else:
+            - script.execute: send_julius_on
 
   - platform: template
     name: "Julius Off"
     icon: mdi:string-lights-off
     on_press:
+      - globals.set:
+          id: julius_on
+          value: 'false'
       - remote_transmitter.transmit_nec:
           transmitter_id: ir_tx
           address: 0xFF00
@@ -165,6 +178,20 @@ globals:
     type: bool
     restore_value: true
     initial_value: 'false'
+  # Last Julius state sent by this blaster
+  - id: julius_on
+    type: bool
+    restore_value: true
+    initial_value: 'false'
+  # Last Sirius state sent by this blaster
+  - id: sirius_on
+    type: bool
+    restore_value: true
+    initial_value: 'false'
+  # When Julius On was last sent (ms since boot)
+  - id: julius_sent_at
+    type: uint32_t
+    initial_value: '0'
   - id: scan_address
     type: uint16_t
     initial_value: '0xFF00'
@@ -213,6 +240,83 @@ switch:
       - script.execute: scan_loop
 
 script:
+  # Julius On turns Sirius off and Sirius On turns Julius off. Both stay lit when Julius
+  # goes from off to on and Sirius On follows right after, so repeat that sequence.
+  - id: send_both_on
+    mode: restart
+    then:
+      - remote_transmitter.transmit_nec:
+          transmitter_id: ir_tx
+          address: 0xFF00
+          command: 0xFD02
+          repeat:
+            times: 3
+            wait_time: 60ms
+      - delay: 330ms
+      - if:
+          condition:
+            lambda: 'return id(julius_on);'
+          then:
+            - lambda: 'id(julius_sent_at) = millis();'
+            - remote_transmitter.transmit_nec:
+                transmitter_id: ir_tx
+                address: 0xFF00
+                command: 0xFF00
+                repeat:
+                  times: 3
+                  wait_time: 60ms
+      - delay: 330ms
+      - if:
+          condition:
+            lambda: 'return id(sirius_on);'
+          then:
+            - remote_transmitter.transmit_nec:
+                transmitter_id: ir_tx
+                address: 0xE8A6
+                command: 0xFE01
+                repeat:
+                  times: 3
+                  wait_time: 60ms
+      # Julius On also lights the Deluxe candles. Turn them off unless they were on.
+      - delay: 500ms
+      - if:
+          condition:
+            lambda: 'return !id(deluxe_on);'
+          then:
+            - remote_transmitter.transmit_nec:
+                transmitter_id: ir_tx
+                address: 0xFF00
+                command: 0xF30C
+                repeat:
+                  times: 3
+                  wait_time: 60ms
+
+  - id: send_julius_on
+    mode: restart
+    then:
+      - lambda: 'id(julius_sent_at) = millis();'
+      - remote_transmitter.transmit_nec:
+          transmitter_id: ir_tx
+          address: 0xFF00
+          command: 0xFF00
+          repeat:
+            times: 3
+            wait_time: 60ms
+      # The Deluxe candles also turn on by this code. Turn them off again
+      # unless they were already on (last Deluxe code sent was On).
+      - delay: 500ms
+      - if:
+          condition:
+            lambda: 'return !id(deluxe_on);'
+          then:
+            - remote_transmitter.transmit_nec:
+                transmitter_id: ir_tx
+                address: 0xFF00
+                command: 0xF30C
+                repeat:
+                  times: 3
+                  wait_time: 60ms
+
   - id: send_scan_code
     then:
       - lambda: |-

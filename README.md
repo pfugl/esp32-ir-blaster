@@ -95,6 +95,10 @@ Watch the device and the log (tag `scan`). When it reacts, note the command and 
 The Deluxe tealights also turn on when they see the Julius On code. **Julius On** therefore sends
 Deluxe Off right after, unless the last Deluxe code sent by the blaster was On.
 
+Julius On turns Sirius off, and Sirius On turns Julius off. When one is turned on while the other is
+lit, the blaster therefore sends Julius Off, Julius On and Sirius On in quick succession, which
+leaves both lit.
+
 Deluxe Homeart codes are from
 [stephanschuurman/com.stephanschuurman.candlelight](https://github.com/stephanschuurman/com.stephanschuurman.candlelight)
 (`docs/ir-codes.md`), which also lists 2/4/6/8-hour timer codes.
